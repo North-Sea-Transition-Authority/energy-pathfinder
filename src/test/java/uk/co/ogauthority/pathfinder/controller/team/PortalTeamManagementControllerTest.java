@@ -314,6 +314,12 @@ public class PortalTeamManagementControllerTest extends TeamManagementContextAbs
 
   @Test
   public void handleMemberRolesUpdate_whenUserCanManageTeam_andNoBindingErrors_andNewMemberAddedToTeam() throws Exception {
+    when(teamManagementService.willTeamAdministratorBePresentAfterRoleUpdate(
+        eq(regulatorTeamAdminPerson),
+        eq(regulatorTeam),
+        any(UserRolesForm.class)
+    )).thenReturn(true);
+
     mockMvc.perform(
         post("/team-management/teams/{resId}/member/{personId}/roles"
             , regulatorTeam.getId()
@@ -334,13 +340,11 @@ public class PortalTeamManagementControllerTest extends TeamManagementContextAbs
 
   @Test
   public void handleMemberRolesUpdate_whenUserCanManageTeam_andNoBindingErrors_andRemovingLastTeamAdmin() throws Exception {
-    doThrow(new LastAdministratorException(""))
-        .when(teamManagementService).updateUserRoles(
+    when(teamManagementService.willTeamAdministratorBePresentAfterRoleUpdate(
         eq(regulatorTeamAdminPerson),
         eq(regulatorTeam),
-        any(UserRolesForm.class),
-        eq(regulatorTeamAdmin)
-    );
+        any(UserRolesForm.class)
+    )).thenReturn(false);
 
     mockMvc.perform(
         post("/team-management/teams/{resId}/member/{personId}/roles"
@@ -352,7 +356,7 @@ public class PortalTeamManagementControllerTest extends TeamManagementContextAbs
         .andExpect(status().isOk())
         .andExpect(model().attributeHasErrors("form"));
 
-    verify(teamManagementService, times(1)).updateUserRoles(
+    verify(teamManagementService, times(0)).updateUserRoles(
         eq(regulatorTeamAdminPerson),
         eq(regulatorTeam),
         any(UserRolesForm.class),

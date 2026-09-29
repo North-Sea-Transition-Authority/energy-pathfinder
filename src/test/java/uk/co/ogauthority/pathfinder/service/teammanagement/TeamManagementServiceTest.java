@@ -423,10 +423,35 @@ public class TeamManagementServiceTest {
     teamManagementService.updateUserRoles(regulatorTeamAdminPerson, regulatorTeam, userRolesForm, someWebUserAccount);
   }
 
-  @Test(expected = LastAdministratorException.class)
-  public void updateUserRoles_errorsWhenLastAdminIsUpdatedAsNoLongerAnAdmin() {
+  @Test
+  public void willTeamAdministratorBePresentAfterRoleUpdate_whenLastAdminIsUpdatedAsNoLongerAnAdmin_thenFalse() {
     userRolesForm.setUserRoles(List.of(regTeamSomeOtherRole.getName()));
-    teamManagementService.updateUserRoles(regulatorTeamAdminPerson, regulatorTeam, userRolesForm, someWebUserAccount);
+
+    boolean result = teamManagementService.willTeamAdministratorBePresentAfterRoleUpdate(
+        regulatorTeamAdminPerson, regulatorTeam, userRolesForm);
+
+    assertThat(result).isFalse();
+  }
+
+  @Test
+  public void willTeamAdministratorBePresentAfterRoleUpdate_whenLastAdminKeepsAdminRole_thenTrue() {
+    userRolesForm.setUserRoles(List.of(teamAdminRole.getName(), regTeamSomeOtherRole.getName()));
+
+    boolean result = teamManagementService.willTeamAdministratorBePresentAfterRoleUpdate(
+        regulatorTeamAdminPerson, regulatorTeam, userRolesForm);
+
+    assertThat(result).isTrue();
+  }
+
+  @Test
+  public void willTeamAdministratorBePresentAfterRoleUpdate_whenPersonNotCurrentlyTeamMember_thenTrue() {
+    when(teamService.isPersonMemberOfTeam(regulatorTeamAdminPerson, regulatorTeam)).thenReturn(false);
+    userRolesForm.setUserRoles(List.of(regTeamSomeOtherRole.getName()));
+
+    boolean result = teamManagementService.willTeamAdministratorBePresentAfterRoleUpdate(
+        regulatorTeamAdminPerson, regulatorTeam, userRolesForm);
+
+    assertThat(result).isTrue();
   }
 
   @Test

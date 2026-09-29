@@ -245,6 +245,9 @@ public class TeamManagementService {
   /**
    * Update the roles the given Person has in the given Team with those set in the UserRolesForm.
    * If the Person is a new member of the team, this also sends out an email to notify the person of their new roles.
+   * This validates that the form has a non-empty selected role list, and roles are filtered to those valid for
+   * the team. It does not validate that an access manager will remain for the team after the update - ensuring
+   * that is the responsibility of the caller, via {@link #willTeamAdministratorBePresentAfterRoleUpdate}.
    */
   @Transactional
   public void updateUserRoles(Person person, Team team, UserRolesForm form, WebUserAccount actionPerformedBy) {
@@ -255,11 +258,6 @@ public class TeamManagementService {
     }
 
     boolean isAlreadyTeamMember = teamService.isPersonMemberOfTeam(person, team);
-    boolean settingAdminRole = selectedRoles.stream().anyMatch(Role::isTeamAdministratorRole);
-
-    if (isAlreadyTeamMember && isPersonLastTeamAdmin(team, person) && !settingAdminRole) {
-      throw new LastAdministratorException("Operation would result in 0 access managers");
-    }
 
     if (isAlreadyTeamMember) {
       // Clear all roles so unselect roles are no longer applied
@@ -271,6 +269,18 @@ public class TeamManagementService {
         .collect(Collectors.toList());
 
     teamService.addPersonToTeamInRoles(team, person, roleNames, actionPerformedBy);
+  }
+
+  /**
+   * Checks whether the given Team would still have at least one team administrator if the roles selected in the
+   * given UserRolesForm were applied to the given Person, via {@link #updateUserRoles}.
+   */
+  public boolean willTeamAdministratorBePresentAfterRoleUpdate(Person person, Team team, UserRolesForm form) {
+    List<Role> selectedRoles = getSelectedRolesForTeam(form, team);
+    boolean isAlreadyTeamMember = teamService.isPersonMemberOfTeam(person, team);
+    boolean settingAdminRole = selectedRoles.stream().anyMatch(Role::isTeamAdministratorRole);
+
+    return !(isAlreadyTeamMember && isPersonLastTeamAdmin(team, person) && !settingAdminRole);
   }
 
   /**

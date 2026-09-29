@@ -1,5 +1,7 @@
 package uk.co.ogauthority.pathfinder.service.team;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -120,6 +122,57 @@ class TeamRolesUpdateHandlerTest {
         PERSON_1,
         Set.of(Role.TEAM_ADMINISTRATOR_ROLE_NAME),
         WEB_USER_ACCOUNT_2
+    );
+  }
+
+  @Test
+  void accept_whenNoRoles_andPersonIsTeamMember_thenRemovePersonFromTeam() {
+    when(webUserAccountService.getWebUserAccount(USER_WUA_ID.intValue()))
+        .thenReturn(Optional.of(WEB_USER_ACCOUNT_1));
+
+    when(webUserAccountService.getWebUserAccount(INVOKING_USER_WUA_ID.intValue()))
+        .thenReturn(Optional.of(WEB_USER_ACCOUNT_2));
+
+    var team = TeamTestingUtil.getRegulatorTeam();
+    when(teamService.getTeamByResId(TEAM_ID)).thenReturn(team);
+    when(teamService.isPersonMemberOfTeam(PERSON_1, team)).thenReturn(true);
+
+    teamRolesUpdateHandler.accept(getMessageWithRoles(Set.of()));
+
+    verify(teamService).removePersonFromTeam(team, PERSON_1, WEB_USER_ACCOUNT_2);
+    verify(teamService, never()).addPersonToTeamInRoles(any(), any(), any(), any());
+  }
+
+  @Test
+  void accept_whenNoRoles_andPersonIsNotTeamMember_thenDoNothing() {
+    when(webUserAccountService.getWebUserAccount(USER_WUA_ID.intValue()))
+        .thenReturn(Optional.of(WEB_USER_ACCOUNT_1));
+
+    when(webUserAccountService.getWebUserAccount(INVOKING_USER_WUA_ID.intValue()))
+        .thenReturn(Optional.of(WEB_USER_ACCOUNT_2));
+
+    var team = TeamTestingUtil.getRegulatorTeam();
+    when(teamService.getTeamByResId(TEAM_ID)).thenReturn(team);
+    when(teamService.isPersonMemberOfTeam(PERSON_1, team)).thenReturn(false);
+
+    teamRolesUpdateHandler.accept(getMessageWithRoles(Set.of()));
+
+    verify(teamService, never()).removePersonFromTeam(any(), any(), any());
+    verify(teamService, never()).addPersonToTeamInRoles(any(), any(), any(), any());
+  }
+
+  private ServiceProviderTeamRolesEpasMessage getMessageWithRoles(Set<String> roles) {
+    return new ServiceProviderTeamRolesEpasMessage(
+        SERVICE_NAME,
+        "correlationId",
+        Instant.now(),
+        new ServiceProviderUserTeamRolesDto(
+            USER_WUA_ID,
+            TEAM_ID.toString(),
+            "teamType",
+            roles
+        ),
+        INVOKING_USER_WUA_ID
     );
   }
 }

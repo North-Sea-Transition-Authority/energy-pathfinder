@@ -284,23 +284,21 @@ public class PortalTeamManagementController {
     var team = teamManagementContext.getTeam();
     var person = teamManagementService.getPerson(personId);
 
+    if (!teamManagementService.willTeamAdministratorBePresentAfterRoleUpdate(person, team, form)) {
+      result.rejectValue(
+          "userRoles",
+          "userRoles.invalid",
+          "You cannot remove the last access manager from a team"
+      );
+    }
+
     return controllerHelperService.checkErrorsAndRedirect(
       result,
       getMemberRolesModelAndView(team, person, form),
       form,
       () -> {
-        try {
-          teamManagementService.updateUserRoles(person, team, form, teamManagementContext.getUserAccount());
-          return ReverseRouter.redirect(on(PortalTeamManagementController.class).renderTeamMembers(resId, null));
-        } catch (LastAdministratorException e) {
-          // TODO PAT-160 to ensure this happens in a validator so error summary is populated correctly
-          result.rejectValue(
-              "userRoles",
-              "userRoles.invalid",
-              "You cannot remove the last access manager from a team"
-          );
-          return getMemberRolesModelAndView(team, person, form);
-        }
+        teamManagementService.updateUserRoles(person, team, form, teamManagementContext.getUserAccount());
+        return ReverseRouter.redirect(on(PortalTeamManagementController.class).renderTeamMembers(resId, null));
       }
     );
   }
