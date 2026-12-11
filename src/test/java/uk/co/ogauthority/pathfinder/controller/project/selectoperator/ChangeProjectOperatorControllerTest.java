@@ -26,6 +26,7 @@ import org.springframework.web.servlet.ModelAndView;
 import uk.co.ogauthority.pathfinder.auth.AuthenticatedUserAccount;
 import uk.co.ogauthority.pathfinder.controller.ProjectContextAbstractControllerTest;
 import uk.co.ogauthority.pathfinder.energyportal.service.SystemAccessService;
+import uk.co.ogauthority.pathfinder.exception.AccessDeniedException;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectDetail;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectOperator;
 import uk.co.ogauthority.pathfinder.model.form.project.selectoperator.ProjectOperatorForm;
@@ -69,7 +70,7 @@ public class ChangeProjectOperatorControllerTest extends ProjectContextAbstractC
   @Test
   public void startProject_validForm() throws Exception {
 
-    when(selectOperatorService.updateProjectOperator(any(), any())).thenReturn(new ProjectOperator());
+    when(selectOperatorService.updateProjectOperator(any(), any(), any())).thenReturn(new ProjectOperator());
 
     MultiValueMap<String, String> completeParams = new LinkedMultiValueMap<>() {{
       add(SelectProjectOperatorController.PRIMARY_BUTTON_TEXT, SelectProjectOperatorController.PRIMARY_BUTTON_TEXT);
@@ -87,7 +88,7 @@ public class ChangeProjectOperatorControllerTest extends ProjectContextAbstractC
             .params(completeParams))
         .andExpect(status().is3xxRedirection());
 
-    verify(selectOperatorService, times(1)).updateProjectOperator(any(), any());
+    verify(selectOperatorService, times(1)).updateProjectOperator(detail, new ProjectOperatorForm(), authenticatedUser);
   }
 
   @Test
@@ -109,6 +110,29 @@ public class ChangeProjectOperatorControllerTest extends ProjectContextAbstractC
             .params(completeParams))
         .andExpect(status().is2xxSuccessful());
 
-    verify(selectOperatorService, times(0)).updateProjectOperator(any(), any());
+    verify(selectOperatorService, times(0)).updateProjectOperator(any(), any(), any());
+  }
+
+  @Test
+  public void saveProjectOperator_whenUserCannotAccessOperator_thenForbidden() throws Exception {
+    when(selectOperatorService.updateProjectOperator(any(), any(), any()))
+        .thenThrow(new AccessDeniedException("User does not have access to organisation group"));
+
+    MultiValueMap<String, String> completeParams = new LinkedMultiValueMap<>() {{
+      add(ChangeProjectOperatorController.PRIMARY_BUTTON_TEXT, ChangeProjectOperatorController.PRIMARY_BUTTON_TEXT);
+      add("operator", "2");
+    }};
+
+    var bindingResult = new BeanPropertyBindingResult(ProjectOperatorForm.class, "form");
+    when(selectOperatorService.validate(any(), any())).thenReturn(bindingResult);
+
+    mockMvc.perform(
+        post(ReverseRouter.route(on(ChangeProjectOperatorController.class)
+            .saveProjectOperator(null, PROJECT_ID, null, null, null)
+        ))
+            .with(authenticatedUserAndSession(authenticatedUser))
+            .with(csrf())
+            .params(completeParams))
+        .andExpect(status().isForbidden());
   }
 }

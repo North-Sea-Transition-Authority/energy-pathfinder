@@ -1,7 +1,6 @@
 package uk.co.ogauthority.pathfinder.service.project;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,9 +17,6 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import uk.co.ogauthority.pathfinder.auth.AuthenticatedUserAccount;
 import uk.co.ogauthority.pathfinder.energyportal.model.entity.organisation.PortalOrganisationGroup;
 import uk.co.ogauthority.pathfinder.energyportal.service.SystemAccessService;
-import uk.co.ogauthority.pathfinder.energyportal.service.organisation.PortalOrganisationAccessor;
-import uk.co.ogauthority.pathfinder.exception.AccessDeniedException;
-import uk.co.ogauthority.pathfinder.exception.PathfinderEntityNotFoundException;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectDetail;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectOperator;
 import uk.co.ogauthority.pathfinder.model.enums.ValidationType;
@@ -41,9 +37,6 @@ import uk.co.ogauthority.pathfinder.testutil.UserTestingUtil;
 
 @RunWith(MockitoJUnitRunner.class)
 public class SelectOperatorServiceTest {
-
-  @Mock
-  private PortalOrganisationAccessor portalOrganisationAccessor;
 
   @Mock
   private ValidationService validationService;
@@ -73,32 +66,11 @@ public class SelectOperatorServiceTest {
   @Before
   public void setUp() {
     selectOperatorService = new SelectOperatorService(
-        portalOrganisationAccessor,
         validationService,
         projectOperatorService,
         entityDuplicationService,
         projectOperatorFormValidator
     );
-  }
-
-  @Test
-  public void getOrganisationGroupOrError_userCanAccessGroup() {
-    when(portalOrganisationAccessor.getOrganisationGroupOrError(organisationGroup.getOrgGrpId())).thenReturn(organisationGroup);
-    when(projectOperatorService.canUserAccessOrgGroup(authenticatedUser, organisationGroup)).thenReturn(true);
-    assertThat(selectOperatorService.getOrganisationGroupOrError(authenticatedUser, organisationGroup.getOrgGrpId())).isEqualTo(organisationGroup);
-  }
-
-  @Test(expected = AccessDeniedException.class)
-  public void getOrganisationGroupOrError_userCannotAccessGroup() {
-    when(portalOrganisationAccessor.getOrganisationGroupOrError(organisationGroup.getOrgGrpId())).thenReturn(organisationGroup);
-    when(projectOperatorService.canUserAccessOrgGroup(authenticatedUser, organisationGroup)).thenReturn(false);
-    selectOperatorService.getOrganisationGroupOrError(authenticatedUser, organisationGroup.getOrgGrpId());
-  }
-
-  @Test(expected = PathfinderEntityNotFoundException.class)
-  public void getOrganisationGroupOrError_noMatchingGroup() {
-    doThrow(new PathfinderEntityNotFoundException("test")).when(portalOrganisationAccessor).getOrganisationGroupOrError(organisationGroup.getOrgGrpId());
-    selectOperatorService.getOrganisationGroupOrError(authenticatedUser, organisationGroup.getOrgGrpId());
   }
 
   @Test
@@ -178,13 +150,17 @@ public class SelectOperatorServiceTest {
   }
 
   @Test
-  public void updateProjectOperator_assertProjectOperatorServiceInteraction() {
+  public void updateProjectOperator() {
 
     final var projectOperatorForm = new ProjectOperatorForm();
 
-    selectOperatorService.updateProjectOperator(detail, projectOperatorForm);
+    selectOperatorService.updateProjectOperator(detail, projectOperatorForm, authenticatedUser);
 
-    verify(projectOperatorService, times(1)).createOrUpdateProjectOperator(detail, projectOperatorForm);
+    verify(projectOperatorService, times(1)).createOrUpdateProjectOperator(
+        detail,
+        projectOperatorForm,
+        authenticatedUser
+    );
   }
 
   @Test

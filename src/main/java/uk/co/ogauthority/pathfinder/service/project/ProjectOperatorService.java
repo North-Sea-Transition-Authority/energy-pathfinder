@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.co.ogauthority.pathfinder.auth.AuthenticatedUserAccount;
 import uk.co.ogauthority.pathfinder.energyportal.model.entity.organisation.PortalOrganisationGroup;
 import uk.co.ogauthority.pathfinder.energyportal.service.organisation.PortalOrganisationAccessor;
+import uk.co.ogauthority.pathfinder.exception.AccessDeniedException;
 import uk.co.ogauthority.pathfinder.exception.PathfinderEntityNotFoundException;
 import uk.co.ogauthority.pathfinder.model.entity.project.Project;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectDetail;
@@ -36,22 +37,51 @@ public class ProjectOperatorService {
   }
 
   @Transactional
-  public ProjectOperator createOrUpdateProjectOperator(ProjectDetail projectDetail,
-                                                       ProjectOperatorForm form) {
+  public ProjectOperator createOrUpdateProjectOperator(
+      ProjectDetail projectDetail,
+      ProjectOperatorForm form
+  ) {
+    final var operatorOrganisationGroup = portalOrganisationAccessor.getOrganisationGroupOrError(Integer.parseInt(form.getOperator()));
+    return createOrUpdateProjectOperator(projectDetail, form, operatorOrganisationGroup);
+  }
+
+  @Transactional
+  public ProjectOperator createOrUpdateProjectOperator(
+      ProjectDetail projectDetail,
+      ProjectOperatorForm form,
+      AuthenticatedUserAccount user
+  ) {
+    final var operatorOrganisationGroup = portalOrganisationAccessor.getOrganisationGroupOrError(Integer.parseInt(form.getOperator()));
+
+    if (!canUserAccessOrgGroup(user, operatorOrganisationGroup)) {
+      throw new AccessDeniedException(
+          String.format(
+              "User with wua: %d does not have access to organisation group with id: %d",
+              user.getWuaId(),
+              operatorOrganisationGroup.getOrgGrpId()
+          )
+      );
+    }
+
+    return createOrUpdateProjectOperator(projectDetail, form, operatorOrganisationGroup);
+  }
+
+  private ProjectOperator createOrUpdateProjectOperator(
+      ProjectDetail projectDetail,
+      ProjectOperatorForm form,
+      PortalOrganisationGroup operatorOrganisationGroup
+  ) {
     final var projectOperator = getProjectOperatorByProjectDetail(projectDetail)
         .orElse(new ProjectOperator(projectDetail));
 
-    final var operatorOrganisationGroup = portalOrganisationAccessor.getOrganisationGroupOrError(
-        Integer.parseInt(form.getOperator())
-    );
     projectOperator.setOrganisationGroup(operatorOrganisationGroup);
 
     projectOperator.setIsPublishedAsOperator(form.isPublishedAsOperator());
 
     final var publishableOrganisation =
         (BooleanUtils.isFalse(projectOperator.isPublishedAsOperator()) && form.getPublishableOrganisation() != null)
-        ? portalOrganisationAccessor.getOrganisationUnitOrError(Integer.parseInt(form.getPublishableOrganisation()))
-        : null;
+            ? portalOrganisationAccessor.getOrganisationUnitOrError(Integer.parseInt(form.getPublishableOrganisation()))
+            : null;
 
     projectOperator.setPublishableOrganisationUnit(publishableOrganisation);
 

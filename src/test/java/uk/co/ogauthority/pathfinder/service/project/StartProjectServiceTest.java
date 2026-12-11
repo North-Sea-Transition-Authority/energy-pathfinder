@@ -2,6 +2,7 @@ package uk.co.ogauthority.pathfinder.service.project;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -52,9 +53,31 @@ public class StartProjectServiceTest {
     final var projectOperatorForm = new ProjectOperatorForm();
 
     final var projectDetails = startProjectService.createInfrastructureProject(authenticatedUser, projectOperatorForm);
-    verify(projectRepository, times(1)).save(any());
-    verify(projectDetailsRepository, times(1)).save(any());
+    verify(projectRepository, times(1)).save(projectDetails.getProject());
+    verify(projectDetailsRepository, times(1)).save(projectDetails);
+    verify(projectOperatorService, times(1)).createOrUpdateProjectOperator(
+        projectDetails,
+        projectOperatorForm,
+        authenticatedUser
+    );
+    verify(projectOperatorService, never()).createOrUpdateProjectOperator(any(), any());
+  }
+
+  @Test
+  public void createInfrastructureProjectWithoutOperatorAccessCheck() {
+
+    final var projectOperatorForm = new ProjectOperatorForm();
+
+    final var projectDetails = startProjectService.createInfrastructureProjectWithoutOperatorAccessCheck(
+        authenticatedUser,
+        projectOperatorForm
+    );
+
+    verify(projectRepository, times(1)).save(projectDetails.getProject());
+    verify(projectDetailsRepository, times(1)).save(projectDetails);
     verify(projectOperatorService, times(1)).createOrUpdateProjectOperator(projectDetails, projectOperatorForm);
+    verify(projectOperatorService, never()).createOrUpdateProjectOperator(any(), any(), any());
+    assertThat(projectDetails.getProjectType()).isEqualTo(ProjectType.INFRASTRUCTURE);
   }
 
   @Test
@@ -79,8 +102,8 @@ public class StartProjectServiceTest {
 
     var projectDetails = startProjectService.createForwardWorkPlanProject(authenticatedUser, organisationGroup);
 
-    verify(projectRepository, times(1)).save(any());
-    verify(projectDetailsRepository, times(1)).save(any());
+    verify(projectRepository, times(1)).save(projectDetails.getProject());
+    verify(projectDetailsRepository, times(1)).save(projectDetails);
     verify(projectOperatorService, times(1)).createOrUpdateProjectOperator(
         projectDetails,
         projectOperatorForm

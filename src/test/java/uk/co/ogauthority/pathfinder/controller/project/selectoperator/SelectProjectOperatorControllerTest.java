@@ -24,6 +24,7 @@ import org.springframework.web.servlet.ModelAndView;
 import uk.co.ogauthority.pathfinder.auth.AuthenticatedUserAccount;
 import uk.co.ogauthority.pathfinder.controller.AbstractControllerTest;
 import uk.co.ogauthority.pathfinder.energyportal.service.SystemAccessService;
+import uk.co.ogauthority.pathfinder.exception.AccessDeniedException;
 import uk.co.ogauthority.pathfinder.model.form.project.selectoperator.ProjectOperatorForm;
 import uk.co.ogauthority.pathfinder.mvc.ReverseRouter;
 import uk.co.ogauthority.pathfinder.service.project.StartProjectService;
@@ -89,7 +90,10 @@ public class SelectProjectOperatorControllerTest extends AbstractControllerTest 
             .params(completeParams))
         .andExpect(status().is3xxRedirection());
 
-    verify(startProjectService, times(1)).createInfrastructureProject(any(), any());
+    final var expectedForm = new ProjectOperatorForm();
+    expectedForm.setOperator("1");
+
+    verify(startProjectService, times(1)).createInfrastructureProject(authenticatedUser, expectedForm);
   }
 
   @Test
@@ -120,5 +124,28 @@ public class SelectProjectOperatorControllerTest extends AbstractControllerTest 
         .andExpect(status().is2xxSuccessful());
 
     verify(startProjectService, times(0)).createInfrastructureProject(any(), any());
+  }
+
+  @Test
+  public void startProject_whenUserCannotAccessOperator_thenForbidden() throws Exception {
+    when(startProjectService.createInfrastructureProject(any(), any()))
+        .thenThrow(new AccessDeniedException("User does not have access to organisation group"));
+
+    MultiValueMap<String, String> completeParams = new LinkedMultiValueMap<>() {{
+      add(SelectProjectOperatorController.PRIMARY_BUTTON_TEXT, SelectProjectOperatorController.PRIMARY_BUTTON_TEXT);
+      add("operator", "2");
+    }};
+
+    var bindingResult = new BeanPropertyBindingResult(ProjectOperatorForm.class, "form");
+    when(selectOperatorService.validate(any(), any())).thenReturn(bindingResult);
+
+    mockMvc.perform(
+        post(ReverseRouter.route(on(SelectProjectOperatorController.class)
+            .startProject(null, null, null)
+        ))
+            .with(authenticatedUserAndSession(authenticatedUser))
+            .with(csrf())
+            .params(completeParams))
+        .andExpect(status().isForbidden());
   }
 }

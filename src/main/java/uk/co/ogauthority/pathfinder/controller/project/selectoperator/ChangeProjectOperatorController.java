@@ -85,7 +85,8 @@ public class ChangeProjectOperatorController extends ProjectFormPageController {
 
           final var projectOperator = selectOperatorService.updateProjectOperator(
               projectDetail,
-              form
+              form,
+              user
           );
 
           AuditService.audit(

@@ -7,9 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import uk.co.ogauthority.pathfinder.auth.AuthenticatedUserAccount;
-import uk.co.ogauthority.pathfinder.energyportal.model.entity.organisation.PortalOrganisationGroup;
-import uk.co.ogauthority.pathfinder.energyportal.service.organisation.PortalOrganisationAccessor;
-import uk.co.ogauthority.pathfinder.exception.AccessDeniedException;
 import uk.co.ogauthority.pathfinder.exception.PathfinderEntityNotFoundException;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectDetail;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectOperator;
@@ -29,7 +26,6 @@ import uk.co.ogauthority.pathfinder.util.projectcontext.UserToProjectRelationshi
 @Service
 public class SelectOperatorService implements ProjectFormSectionService {
 
-  private final PortalOrganisationAccessor portalOrganisationAccessor;
   private final ValidationService validationService;
   private final ProjectOperatorService projectOperatorService;
   private final EntityDuplicationService entityDuplicationService;
@@ -37,51 +33,23 @@ public class SelectOperatorService implements ProjectFormSectionService {
 
   @Autowired
   public SelectOperatorService(
-      PortalOrganisationAccessor portalOrganisationAccessor,
       ValidationService validationService,
       ProjectOperatorService projectOperatorService,
       EntityDuplicationService entityDuplicationService,
       ProjectOperatorFormValidator projectOperatorFormValidator
   ) {
-    this.portalOrganisationAccessor = portalOrganisationAccessor;
     this.validationService = validationService;
     this.projectOperatorService = projectOperatorService;
     this.entityDuplicationService = entityDuplicationService;
     this.projectOperatorFormValidator = projectOperatorFormValidator;
   }
 
-  /**
-   * Get the PortalOrganisationGroup for the given id.
-   * If the user cannot access this group then error.
-   * @param user user trying to access the group
-   * @param orgGrpId portalOrganisationUnit orgGrpId
-   * @return the PortalOrganisationGroup with the given id
-   */
-  public PortalOrganisationGroup getOrganisationGroupOrError(AuthenticatedUserAccount user, Integer orgGrpId) {
-    var orgGroup =  getOrganisationGroupOrError(orgGrpId);
-
-    if (!projectOperatorService.canUserAccessOrgGroup(user, orgGroup)) {
-      throw new AccessDeniedException(
-          String.format(
-              "User with wua: %d does not have access to organisation group with id: %d",
-              user.getWuaId(),
-              orgGroup.getOrgGrpId())
-      );
-    }
-    return orgGroup;
-  }
-
-  /**
-   * Get the PortalOrganisationGroup for the specified id, error if it does not exist.
-   * @param orgGrpId id of the PortalOrganisationGroup
-   * @return the PortalOrganisationGroup with the specified id
-   */
-  public PortalOrganisationGroup getOrganisationGroupOrError(Integer orgGrpId) {
-    return portalOrganisationAccessor.getOrganisationGroupOrError(orgGrpId);
-  }
-
-  public ProjectOperator updateProjectOperator(ProjectDetail detail, ProjectOperatorForm projectOperatorForm) {
-    return projectOperatorService.createOrUpdateProjectOperator(detail, projectOperatorForm);
+  public ProjectOperator updateProjectOperator(
+      ProjectDetail detail,
+      ProjectOperatorForm projectOperatorForm,
+      AuthenticatedUserAccount user
+  ) {
+    return projectOperatorService.createOrUpdateProjectOperator(detail, projectOperatorForm, user);
   }
 
   public BindingResult validate(ProjectOperatorForm form,

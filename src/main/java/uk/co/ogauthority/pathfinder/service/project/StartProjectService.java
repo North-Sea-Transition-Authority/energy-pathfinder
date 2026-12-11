@@ -1,5 +1,6 @@
 package uk.co.ogauthority.pathfinder.service.project;
 
+import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,8 +42,8 @@ public class StartProjectService {
    */
   private ProjectDetail startProject(
       AuthenticatedUserAccount user,
-      ProjectOperatorForm projectOperatorForm,
-      ProjectType projectType
+      ProjectType projectType,
+      Consumer<ProjectDetail> projectOperatorCreator
   ) {
     var project = new Project();
     var projectDetails = new ProjectDetail(
@@ -55,17 +56,40 @@ public class StartProjectService {
     );
     projectRepository.save(project);
     projectDetailsRepository.save(projectDetails);
-    projectOperatorService.createOrUpdateProjectOperator(projectDetails, projectOperatorForm);
+    projectOperatorCreator.accept(projectDetails);
 
     return projectDetails;
   }
 
+  /**
+   * Create an infrastructure project, erroring if the user is not in a team for the selected operator.
+   */
   @Transactional
   public ProjectDetail createInfrastructureProject(
       AuthenticatedUserAccount user,
       ProjectOperatorForm projectOperatorForm
   ) {
-    return startProject(user, projectOperatorForm, ProjectType.INFRASTRUCTURE);
+    return startProject(
+        user,
+        ProjectType.INFRASTRUCTURE,
+        projectDetail -> projectOperatorService.createOrUpdateProjectOperator(projectDetail, projectOperatorForm, user)
+    );
+  }
+
+  /**
+   * Create an infrastructure project for any operator, without checking the user is in a team for that operator.
+   * Only for use by development tooling.
+   */
+  @Transactional
+  public ProjectDetail createInfrastructureProjectWithoutOperatorAccessCheck(
+      AuthenticatedUserAccount user,
+      ProjectOperatorForm projectOperatorForm
+  ) {
+    return startProject(
+        user,
+        ProjectType.INFRASTRUCTURE,
+        projectDetail -> projectOperatorService.createOrUpdateProjectOperator(projectDetail, projectOperatorForm)
+    );
   }
 
   @Transactional
@@ -75,6 +99,10 @@ public class StartProjectService {
   ) {
     var projectOperatorForm = new ProjectOperatorForm();
     projectOperatorForm.setOperator(String.valueOf(portalOrganisationGroup.getOrgGrpId()));
-    return startProject(user, projectOperatorForm, ProjectType.FORWARD_WORK_PLAN);
+    return startProject(
+        user,
+        ProjectType.FORWARD_WORK_PLAN,
+        projectDetail -> projectOperatorService.createOrUpdateProjectOperator(projectDetail, projectOperatorForm)
+    );
   }
 }

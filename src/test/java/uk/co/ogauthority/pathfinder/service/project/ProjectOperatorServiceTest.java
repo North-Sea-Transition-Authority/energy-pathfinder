@@ -1,7 +1,9 @@
 package uk.co.ogauthority.pathfinder.service.project;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +21,7 @@ import uk.co.ogauthority.pathfinder.energyportal.model.entity.Person;
 import uk.co.ogauthority.pathfinder.energyportal.model.entity.organisation.PortalOrganisationGroup;
 import uk.co.ogauthority.pathfinder.energyportal.service.SystemAccessService;
 import uk.co.ogauthority.pathfinder.energyportal.service.organisation.PortalOrganisationAccessor;
+import uk.co.ogauthority.pathfinder.exception.AccessDeniedException;
 import uk.co.ogauthority.pathfinder.exception.PathfinderEntityNotFoundException;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectDetail;
 import uk.co.ogauthority.pathfinder.model.entity.project.ProjectOperator;
@@ -170,6 +173,52 @@ public class ProjectOperatorServiceTest {
     assertCommonProjectOperatorEntityProperties(resultingProjectOperator, detail, projectOperatorForm);
     assertThat(resultingProjectOperator.isPublishedAsOperator()).isEqualTo(projectOperatorForm.isPublishedAsOperator());
     assertThat(resultingProjectOperator.getPublishableOrganisationUnit()).isNull();
+  }
+
+  @Test
+  public void createOrUpdateProjectOperator_whenUserInOperatorTeam_thenProjectOperatorSaved() {
+    final var projectOperatorForm = new ProjectOperatorForm();
+    projectOperatorForm.setOperator(String.valueOf(organisationGroup.getOrgGrpId()));
+    projectOperatorForm.setIsPublishedAsOperator(true);
+
+    when(portalOrganisationAccessor.getOrganisationGroupOrError(organisationGroup.getOrgGrpId()))
+        .thenReturn(organisationGroup);
+    when(teamService.getOrganisationTeamsPersonIsMemberOf(person))
+        .thenReturn(Collections.singletonList(organisationTeam));
+
+    final var resultingProjectOperator = projectOperatorService.createOrUpdateProjectOperator(
+        detail,
+        projectOperatorForm,
+        authenticatedUser
+    );
+
+    assertCommonProjectOperatorEntityProperties(resultingProjectOperator, detail, projectOperatorForm);
+    assertThat(resultingProjectOperator.isPublishedAsOperator()).isTrue();
+    assertThat(resultingProjectOperator.getPublishableOrganisationUnit()).isNull();
+  }
+
+  @Test
+  public void createOrUpdateProjectOperator_whenUserNotInOperatorTeam_thenAccessDeniedAndNotSaved() {
+    final var projectOperatorForm = new ProjectOperatorForm();
+    projectOperatorForm.setOperator(String.valueOf(organisationGroup.getOrgGrpId()));
+    projectOperatorForm.setIsPublishedAsOperator(true);
+
+    final var otherOrganisationTeam = TeamTestingUtil.getOrganisationTeam(
+        TeamTestingUtil.generateOrganisationGroup(2, "Other Grp", "Other Grp")
+    );
+
+    when(portalOrganisationAccessor.getOrganisationGroupOrError(organisationGroup.getOrgGrpId()))
+        .thenReturn(organisationGroup);
+    when(teamService.getOrganisationTeamsPersonIsMemberOf(person))
+        .thenReturn(Collections.singletonList(otherOrganisationTeam));
+
+    assertThatThrownBy(() -> projectOperatorService.createOrUpdateProjectOperator(
+        detail,
+        projectOperatorForm,
+        authenticatedUser
+    )).isInstanceOf(AccessDeniedException.class);
+
+    verify(projectOperatorRepository, never()).save(any());
   }
 
   @Test
